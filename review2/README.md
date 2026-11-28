@@ -27,7 +27,7 @@ run_experiments.py    reproduces every table and figure     analyze.py   paired 
 results/              SYNTHETIC-workload tables (.md/.csv) and figures (.png)
 results_real/         REAL Alibaba v2017 tables, CSVs, figures + provenance (docs/REAL_DATA.md)
 data/                 put the real trace CSVs in data/alibaba-trace-2017/ (not bundled)
-tests/                32 automated tests                    docs/EXTENSION.md   math, assumptions, notes for the report
+tests/                34 unit tests + 13 real-data tests = 47 total              docs/EXTENSION.md   math, assumptions, notes for the report
 k8s/                  Kubernetes validation (kind 5-node cluster + replay script)
 src/ app.py main.py   Review-1 code, untouched (README_review1.md)
 ```
@@ -36,7 +36,7 @@ src/ app.py main.py   Review-1 code, untouched (README_review1.md)
 
 ```bash
 pip install -r requirements.txt
-python -m pytest tests -q                       # 46 tests (32 unit + 13 real-data + 1 FAS+SLA)
+python -m pytest tests -q                       # 47 tests (34 unit + 13 real-data)
 python run_experiments.py main --seeds 1 2 3    # main comparison + ablation  (~65 s per seed)
 python run_experiments.py main --seeds 1 --policies FAS+SLA FAS+C   # FAS+SLA vs paper
 python run_experiments.py all                   # everything (~25 min, 1 core); use --append to resume per seed
@@ -148,6 +148,11 @@ The `/metrics` endpoint reads `results_real/main_raw.csv` (or `results/main_raw.
 | `fas_mean_util_active{policy="…"}` | Mean CPU utilisation on active nodes |
 
 Import `k8s/monitoring/grafana-dashboard.json` into Grafana to get the pre-built dashboard.
+
+**Note on time-series panels:** The `/metrics` endpoint returns aggregated averages from the CSV, not live samples collected over time.
+As a result, the three time-series panels (RFI over time, active nodes over time, CPU utilisation over time) display flat horizontal lines
+rather than changing curves. This is by design: the simulator produces batch results, not a streaming signal.
+To see genuine time-series data, run the simulator directly and inspect `results_real/timeseries.json` or the Flask `/api/timeseries` endpoint.
 
 **What requires a live cluster vs works locally:**
 - Generating result CSVs, running the Flask dashboard, the `/metrics` endpoint, Prometheus + Grafana: all **local**, no cluster needed.

@@ -203,7 +203,6 @@ def _build_metrics_text():
         lines.append(f"# TYPE {metric_name} {metric_type}")
         for policy, m in sorted(means.items()):
             if csv_col in m:
-                safe_policy = policy.replace("+", "_plus_").replace("-", "_")
                 val = m[csv_col]
                 lines.append(f'{metric_name}{{policy="{policy}"}} {val}')
     return "\n".join(lines) + "\n"

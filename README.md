@@ -50,7 +50,7 @@ Extends FAS with three novel contributions addressing limitations the paper itse
 
 See [`review2/README.md`](review2/README.md) for full details and results.
 
-**15 scheduling policies compared**, 46 automated tests, real Alibaba trace experiments.
+**15 scheduling policies compared**, 47 automated tests, real Alibaba trace experiments.
 
 ### Quick start
 

@@ -229,7 +229,13 @@ def test_sla_aware_migrates_less_long_jobs():
 
     n_fasc = count_long_job_migrations("FAS+C")
     n_sla = count_long_job_migrations("FAS+SLA")
-    # FAS+SLA explicitly blocks near-completion long-job migrations; FAS+C does not
+    # FAS+SLA explicitly blocks near-completion long-job migrations; FAS+C does not.
+    # We first confirm FAS+C actually produced some such migrations in this scenario
+    # so the assertion is never trivially 0 <= 0 without exercising the guard.
+    assert n_fasc > 0, (
+        f"FAS+C produced zero near-done long-job migrations in this scenario; "
+        "increase scenario size or choose a different seed so the guard is exercised."
+    )
     assert n_sla <= n_fasc, (
         f"FAS+SLA migrated {n_sla} near-done long jobs, FAS+C migrated {n_fasc}; "
         "expected FAS+SLA <= FAS+C"

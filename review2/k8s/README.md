@@ -147,6 +147,10 @@ python run_experiments.py main --seeds 1 2 3
 The dashboard shows: energy per policy (bar), migration count (bar), SLA violation rate (bar),
 mean RFI over time (time series), active nodes over time (time series), CPU utilisation (time series).
 
+> **Known limitation:** The three time-series panels display flat horizontal lines because `/metrics` always returns
+> the same aggregated CSV averages rather than a live changing signal. The simulator produces batch results, not a
+> streaming signal. Use the Flask `/api/timeseries` endpoint or `results_real/timeseries.json` for genuine time-series data.
+
 ### Stop the monitoring stack
 
 ```bash
