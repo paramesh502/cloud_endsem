@@ -46,10 +46,11 @@ Extends FAS with three novel contributions addressing limitations the paper itse
 | Reactive, no workload prediction | **Predictive scheduling** — online demand forecasting drives placement | `fasx/predict.py` |
 | Migration overhead assumed negligible | **Migration-cost-aware consolidation** — explicit energy/time cost model | `fasx/migration.py` |
 | Linear IT-only power, no cooling | **Thermal-aware optimization** — heat recirculation + CRAC COP model | `fasx/thermal.py` |
+| No SLA differentiation during placement or migration | **SLA-aware scheduling** — crowding penalty for long jobs, skip near-completion migrations | `fasx/scoring.py`, `fasx/consolidation.py` |
 
 See [`review2/README.md`](review2/README.md) for full details and results.
 
-**14 scheduling policies compared**, 45 automated tests, real Alibaba trace experiments.
+**15 scheduling policies compared**, 46 automated tests, real Alibaba trace experiments.
 
 ### Quick start
 
@@ -63,8 +64,41 @@ python -m pytest tests/ -q
 # Full experiments (synthetic)
 python run_experiments.py main --seeds 1 2 3
 
+# FAS+SLA vs FAS+C (1 seed)
+python run_experiments.py main --seeds 1 --policies FAS+SLA FAS+C
+
 # With real Alibaba data
 python run_experiments.py main --trace-dir ../data/alibaba-trace-2017 --seeds 1 2 3 4 5
+```
+
+### Monitoring (Prometheus + Grafana)
+
+No Kubernetes cluster needed — only Docker Desktop.
+
+```bash
+# Start the Flask app (exposes /metrics on port 5000)
+python app.py
+
+# In a second terminal, start Prometheus + Grafana
+cd k8s/monitoring
+docker compose up -d    # Prometheus: http://localhost:9090 | Grafana: http://localhost:3000
+```
+
+Import `review2/k8s/monitoring/grafana-dashboard.json` into Grafana for the pre-built dashboard.
+See `review2/k8s/README.md` → "Local Monitoring" for the full import instructions.
+
+### Kubernetes validation (kind)
+
+Requires Docker Desktop and kind:
+```bash
+mkdir -p ~/bin
+curl -Lo ~/bin/kind https://kind.sigs.k8s.io/dl/v0.23.0/kind-darwin-arm64 && chmod +x ~/bin/kind
+export PATH="$HOME/bin:$PATH"
+# From review2/:
+bash k8s/setup.sh       # create 5-node kind cluster (Docker must be running)
+python run_experiments.py k8s5
+python k8s/replay.py results/k8s5_plan_FAS_PMT.json --dry-run
+bash k8s/teardown.sh    # delete cluster when done
 ```
 
 ---

@@ -156,6 +156,66 @@ def api_sweeps():
 
 
 # ---------------------------------------------------------------------------
+# Prometheus /metrics endpoint (plain text format, no external library)
+# ---------------------------------------------------------------------------
+
+_METRICS_COLS = [
+    ("energy_total_kwh",   "fas_energy_kwh",          "gauge", "Total energy in kWh (mean over seeds)"),
+    ("migrations",         "fas_migrations_total",    "gauge", "Total migrations (mean over seeds)"),
+    ("sla_violation_rate", "fas_sla_violation_rate",  "gauge", "SLA violation rate 0-1 (mean over seeds)"),
+    ("mean_rfi",           "fas_mean_rfi",            "gauge", "Mean RFI score (mean over seeds)"),
+    ("avg_active_nodes",   "fas_avg_active_nodes",    "gauge", "Average active nodes (mean over seeds)"),
+    ("mean_util_active",   "fas_mean_util_active",    "gauge", "Mean CPU utilisation on active nodes (mean over seeds)"),
+]
+
+
+def _build_metrics_text():
+    rdir, _ = _results_dir()
+    if rdir is None:
+        return "# results not found — run python run_experiments.py main first\n"
+
+    rows = _read_csv(os.path.join(rdir, "main_raw.csv"))
+    main_rows = [r for r in rows if r.get("tag", "main") == "main"]
+    if not main_rows:
+        main_rows = rows
+
+    # aggregate: mean over seeds per policy
+    agg = {}
+    for r in main_rows:
+        p = r.get("policy", "")
+        if not p:
+            continue
+        if p not in agg:
+            agg[p] = {}
+        for col, raw in r.items():
+            if col in ("policy", "tag", "seed", "source", "n_jobs"):
+                continue
+            v = _safe_float(raw)
+            if v is not None:
+                agg[p].setdefault(col, []).append(v)
+
+    means = {p: {col: sum(vals) / len(vals) for col, vals in cols.items()}
+             for p, cols in agg.items()}
+
+    lines = []
+    for csv_col, metric_name, metric_type, help_text in _METRICS_COLS:
+        lines.append(f"# HELP {metric_name} {help_text}")
+        lines.append(f"# TYPE {metric_name} {metric_type}")
+        for policy, m in sorted(means.items()):
+            if csv_col in m:
+                safe_policy = policy.replace("+", "_plus_").replace("-", "_")
+                val = m[csv_col]
+                lines.append(f'{metric_name}{{policy="{policy}"}} {val}')
+    return "\n".join(lines) + "\n"
+
+
+@app.route("/metrics")
+def metrics():
+    body = _build_metrics_text()
+    return body, 200, {"Content-Type": "text/plain; version=0.0.4; charset=utf-8"}
+
+
+# ---------------------------------------------------------------------------
 
 if __name__ == "__main__":
-    app.run(debug=True, port=5000)
+    app.run(debug=False, port=5000)

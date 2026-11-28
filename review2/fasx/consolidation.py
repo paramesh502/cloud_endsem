@@ -54,21 +54,31 @@ def plan_drain(sim, s, dest="ff", soft=False):
     # cheaper than migrating those jobs.  A job that was migrated recently AND
     # still has long to run blocks the drain (ping-pong protection).
     stay = []
-    if soft:
+    if soft or sim.pol.sla_aware:
         short = []
         for j in jobs:
             rem = sim.est_end[j] - sim.now
-            if rem <= cfg.soft_drain_s:
+            if soft and rem <= cfg.soft_drain_s:
                 short.append((j, rem))
             elif (sim.step - sim.last_mig[j]) < cfg.job_cooldown_steps:
                 return None
-        if short:
+        if soft and short:
             wait_j = sim.p_idle[s] * max(r for _, r in short)
             move_j = float(sum(sim.mig["cost"][j] for j, _ in short))
             if wait_j < move_j:
                 stay = [j for j, _ in short]
         stay_set = set(stay)
         jobs = [j for j in jobs if j not in stay_set]
+
+    # SLA-aware: long jobs past half their estimated duration must not be migrated
+    if sim.pol.sla_aware:
+        for j in list(jobs):
+            if not sim.short[j]:
+                est_dur = sim.est_end[j] - sim.wl.arrival[j]
+                runtime = sim.now - sim.wl.arrival[j]
+                if runtime > 0.5 * est_dur:
+                    stay.append(j)
+                    jobs = [jj for jj in jobs if jj != j]
 
     moves = []
     for j in jobs:

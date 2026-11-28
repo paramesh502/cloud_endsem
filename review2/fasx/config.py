@@ -94,6 +94,7 @@ class PolicyConfig:
     placement   : ff | bf | drf | fas            (online placement rule)
     consolidate : none | greedy | smart          (smart = uses the 3 extensions)
     predictive / mig_aware / thermal : extension switches (smart only)
+    sla_aware   : penalise crowded nodes for long jobs + skip near-completion migrations
     """
     name: str
     placement: str = "fas"
@@ -102,6 +103,7 @@ class PolicyConfig:
     mig_aware: bool = False
     thermal: bool = False
     alpha_thermal: float = 1.0        # weight of thermal term in placement score
+    sla_aware: bool = False           # SLA-aware crowding penalty for long jobs
 
 
 def policy_suite() -> Dict[str, PolicyConfig]:
@@ -120,6 +122,8 @@ def policy_suite() -> Dict[str, PolicyConfig]:
         P("FAS+PT", "fas", "smart", predictive=True, thermal=True),
         P("FAS+MT", "fas", "smart", mig_aware=True, thermal=True),
         P("FAS-PMT", "fas", "smart", predictive=True, mig_aware=True, thermal=True),
+        # SLA-aware extension: crowding penalty for long jobs + skip near-done migrations
+        P("FAS+SLA", "fas", "smart", sla_aware=True),
     ]
     return {p.name: p for p in suite}
 

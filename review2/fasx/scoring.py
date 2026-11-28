@@ -47,5 +47,31 @@ def score_fas_rfionly(free_c, free_m, cap_c, cap_m, c, m, is_short):
     return np.where(tot < 1e-9, 0.0, 1.0 - np.minimum(fc, fm) / (np.maximum(fc, fm) + EPS))
 
 
+def score_fas_sla(free_c, free_m, cap_c, cap_m, c, m, is_short,
+                  used_c=None, used_m=None):
+    """FAS score with an SLA-aware crowding penalty for long jobs.
+
+    For long jobs (is_short=False) add 0.2 * over_util_fraction when the
+    target node's CPU or memory utilisation would exceed 0.75 after placement.
+    Short jobs are scored identically to stock FAS.
+    """
+    fc = np.maximum((free_c - c) / cap_c, 0.0)
+    fm = np.maximum((free_m - m) / cap_m, 0.0)
+    tot = fc + fm
+    rfi = np.where(tot < 1e-9, 0.0, 1.0 - np.minimum(fc, fm) / (np.maximum(fc, fm) + EPS))
+    w = 2.0 if is_short else 0.5
+    base = rfi + w * tot
+    if is_short or used_c is None or used_m is None:
+        return base
+    # Utilisation after placing this job
+    util_c = np.minimum((used_c + c) / cap_c, 1.0)
+    util_m = np.minimum((used_m + m) / cap_m, 1.0)
+    over_c = np.maximum(util_c - 0.75, 0.0) / 0.25   # fraction above 0.75 (0..1)
+    over_m = np.maximum(util_m - 0.75, 0.0) / 0.25
+    over_frac = np.maximum(over_c, over_m)
+    return base + 0.2 * over_frac
+
+
 SCORERS = {"fas": score_fas, "bf": score_bf, "drf": score_drf,
-           "fas_norfi": score_fas_norfi, "fas_rfionly": score_fas_rfionly}
+           "fas_norfi": score_fas_norfi, "fas_rfionly": score_fas_rfionly,
+           "fas_sla": score_fas_sla}

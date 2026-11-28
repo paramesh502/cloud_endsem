@@ -198,3 +198,39 @@ def test_alibaba_loader_roundtrip():
     assert np.all(wl2.node_cpu == 64.0)
     r = Simulator(cfg, wl2, SUITE["FAS-PMT"]).run()
     assert r["rejected"] == 0
+
+
+def test_sla_aware_migrates_less_long_jobs():
+    """FAS+SLA must migrate fewer long-running jobs near completion than FAS+C.
+
+    We run both policies on a small synthetic cluster and count migrations of
+    jobs that were past half their estimated duration at migration time.
+    FAS+SLA explicitly skips those migrations; FAS+C does not.
+    """
+    cfg = SimConfig(seed=7, n_nodes=12, nodes_per_rack=4, sim_hours=4.0,
+                    rack_airflow_penalty=(1.0, 1.2, 1.5), record_events=True)
+    wl = make_synthetic(cfg, target_util=0.4)
+
+    def count_long_job_migrations(policy_name):
+        sim = Simulator(cfg, wl, SUITE[policy_name])
+        sim.run()
+        count = 0
+        for ev in sim.events:
+            # event: (time, "migrate", job_id, src, dst)
+            if ev[1] == "migrate":
+                j = ev[2]
+                t_mig = ev[0]
+                if not wl.is_short[j]:
+                    est_dur = sim.est_end[j] - wl.arrival[j]
+                    runtime = t_mig - wl.arrival[j]
+                    if runtime > 0.5 * est_dur:
+                        count += 1
+        return count
+
+    n_fasc = count_long_job_migrations("FAS+C")
+    n_sla = count_long_job_migrations("FAS+SLA")
+    # FAS+SLA explicitly blocks near-completion long-job migrations; FAS+C does not
+    assert n_sla <= n_fasc, (
+        f"FAS+SLA migrated {n_sla} near-done long jobs, FAS+C migrated {n_fasc}; "
+        "expected FAS+SLA <= FAS+C"
+    )

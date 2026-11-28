@@ -148,6 +148,10 @@ class Simulator:
             k = idx[0]
         else:
             s = SCORERS[pl](fc[idx], fm[idx], self.cap_c[idx], self.cap_m[idx], c, m, self.short[j])
+            if self.pol.sla_aware and pl == "fas":
+                s = SCORERS["fas_sla"](fc[idx], fm[idx], self.cap_c[idx], self.cap_m[idx],
+                                       c, m, self.short[j],
+                                       used_c=self.used_c[idx], used_m=self.used_m[idx])
             if self.pol.thermal:
                 P = self.power_vec()
                 rise = self.th.D @ P

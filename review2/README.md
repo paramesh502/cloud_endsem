@@ -1,23 +1,24 @@
 # Predictive, Migration- and Thermal-Aware Fragmentation-Based Resource Management for Energy-Efficient Cloud Data Centers
 
 Extension of *"Idle Fragmentation-Aware Resource Scheduling for Hyperscale Energy-Efficient Cloud Data Centers"*
-(Beena et al., IEEE OJ-CS 2026) - the **FAS** paper - with the three limitations the paper itself lists:
+(Beena et al., IEEE OJ-CS 2026) - the **FAS** paper - with the three limitations the paper itself lists, plus an SLA-aware extension:
 
 | Paper limitation | Our extension | Module |
 |---|---|---|
 | Reactive, no workload prediction | **Predictive**: online demand forecasting + uncertainty bound drives drain / keep-idle / proactive wake-up | `fasx/predict.py` |
 | Migration overhead assumed "negligible" (2,475 migrations!) | **Migration-aware**: explicit migration time/downtime/energy model, net-benefit rule, migrate-or-wait, cooldown | `fasx/migration.py`, `fasx/consolidation.py` |
 | Linear IT-only power model, no cooling | **Thermal-aware**: heat-recirculation + CRAC COP model, thermal term in placement score, cooling-aware drain benefit | `fasx/thermal.py` |
+| No SLA differentiation during placement or migration | **SLA-aware**: crowding penalty for long jobs on busy nodes, skips migration of long jobs past 50 % of their estimated duration | `fasx/scoring.py`, `fasx/consolidation.py` |
 
 ## Repository layout
 
 ```
 fasx/                 NEW extended project (everything below runs from here)
-  config.py           all parameters (assumptions are marked ASSUMPTION) + the 14 policies
+  config.py           all parameters (assumptions are marked ASSUMPTION) + the 15 policies (incl. FAS+SLA)
   workload.py         synthetic generator (calibrated to paper: p75 task = 0.70 core / 0.0085 mem)
                       + loader for the REAL Alibaba cluster-trace-v2017 CSVs
   simulator.py        time-stepped engine: arrivals, departures, power states, energy/thermal/SLA accounting
-  scoring.py          FF / BF / DRF / FAS placement scores (paper Alg. 1)
+  scoring.py          FF / BF / DRF / FAS / FAS-SLA placement scores (paper Alg. 1 + SLA extension)
   consolidation.py    paper's greedy consolidation (Alg. 2, bug-fixed) + our "smart" controller
   predict.py          last / EWMA / Holt / ARIMA(p,1,0) / MLP forecasters with uncertainty
   migration.py        live-migration cost model
@@ -35,8 +36,9 @@ src/ app.py main.py   Review-1 code, untouched (README_review1.md)
 
 ```bash
 pip install -r requirements.txt
-python -m pytest tests -q                       # 32 tests
+python -m pytest tests -q                       # 46 tests (32 unit + 13 real-data + 1 FAS+SLA)
 python run_experiments.py main --seeds 1 2 3    # main comparison + ablation  (~65 s per seed)
+python run_experiments.py main --seeds 1 --policies FAS+SLA FAS+C   # FAS+SLA vs paper
 python run_experiments.py all                   # everything (~25 min, 1 core); use --append to resume per seed
 python analyze.py                               # paired comparison vs the paper
 ```
@@ -89,6 +91,7 @@ energy. Predictive forecasting is much harder on real demand than on synthetic. 
 | FAS+T (thermal-aware) | **-3.7 %** (5/5 seeds) | **-14.7 %** | +37 % | -2 % | +4 % |
 | **FAS+MT** | **-2.2 %** (5/5) | **-10.9 %** | **-46 %** | **-30 %** | -22 % |
 | **FAS-PMT (all three)** | +1.3 % (1/5 lower) | -6.6 % (5/5) | -36 % (5/5) | +17 % | **-91 %** (5/5) |
+| **FAS+SLA** | — (1 seed only) | — | — | — | **-26 %** (seed 1) |
 
 Full tables: `results/main_table.md`, `results/paired_vs_paper.md`, `results/extra_tables.md`; figures `results/fig*.png`.
 
@@ -109,6 +112,44 @@ Full tables: `results/main_table.md`, `results/paired_vs_paper.md`, `results/ext
 * SLA = job waits > 30 s for a node to boot, or cumulative migration downtime > 2 s. Boot (120 s) is an assumption.
 
 ## Kubernetes (the paper's 5-node validation)
-See `k8s/README.md`. `python run_experiments.py k8s5` writes the 120-pod / 5-node plans; `k8s/replay.py` applies them to a
+See `k8s/README.md` for full step-by-step instructions. `python run_experiments.py k8s5` writes the 120-pod / 5-node plans; `k8s/replay.py` applies them to a
 kind cluster (or prints the `kubectl` commands with `--dry-run`). Energy/temperature are modelled, not measured.
 **The live `--apply` path has not been run against a real cluster** (dry-run only, no cluster was available while building).
+
+**kind installation (macOS arm64)** — `/usr/local/bin` requires sudo, so install to `~/bin`:
+```bash
+mkdir -p ~/bin
+curl -Lo ~/bin/kind https://kind.sigs.k8s.io/dl/v0.23.0/kind-darwin-arm64 && chmod +x ~/bin/kind
+export PATH="$HOME/bin:$PATH"
+```
+See `k8s/README.md` for the complete step-by-step (start Docker → create cluster → replay → teardown) and
+the `k8s/setup.sh` / `k8s/teardown.sh` helper scripts.
+
+## Monitoring (Prometheus + Grafana)
+See `k8s/monitoring/` and the "Local Monitoring" section in `k8s/README.md`.
+
+**Works locally — no Kubernetes cluster required.** Needs Docker Desktop only.
+
+```bash
+python app.py                   # exposes /metrics on port 5000
+cd k8s/monitoring
+docker compose up -d            # Prometheus :9090, Grafana :3000 (admin/admin)
+```
+
+The `/metrics` endpoint reads `results_real/main_raw.csv` (or `results/main_raw.csv`) and exposes:
+
+| Prometheus metric | Description |
+|---|---|
+| `fas_energy_kwh{policy="…"}` | Total energy in kWh |
+| `fas_migrations_total{policy="…"}` | Migration count |
+| `fas_sla_violation_rate{policy="…"}` | SLA violation rate (0–1) |
+| `fas_mean_rfi{policy="…"}` | Mean RFI score |
+| `fas_avg_active_nodes{policy="…"}` | Average active nodes |
+| `fas_mean_util_active{policy="…"}` | Mean CPU utilisation on active nodes |
+
+Import `k8s/monitoring/grafana-dashboard.json` into Grafana to get the pre-built dashboard.
+
+**What requires a live cluster vs works locally:**
+- Generating result CSVs, running the Flask dashboard, the `/metrics` endpoint, Prometheus + Grafana: all **local**, no cluster needed.
+- `kind create cluster`, `kubectl` commands, `k8s/replay.py --apply`: require Docker + kind cluster running.
+- CRIU live migration, in-cluster scheduler plugin: not implemented (noted in `k8s/README.md`).
