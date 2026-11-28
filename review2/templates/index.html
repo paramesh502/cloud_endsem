@@ -3,102 +3,133 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>FAS Simulator</title>
+  <title>FAS-X Dashboard — Review 2</title>
   <link rel="stylesheet" href="/static/style.css" />
-  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.3/dist/chart.umd.min.js"></script>
 </head>
 <body>
 
   <!-- NAV -->
   <nav>
-    <span class="nav-title">FAS Simulator</span>
-    <span class="nav-subtitle">Fragmentation-Aware Scheduling</span>
+    <span class="nav-title">FAS-X Dashboard</span>
+    <span class="nav-subtitle">Review 2 — Research Results</span>
   </nav>
 
   <!-- HERO -->
   <section class="hero">
-    <h1>Intelligent Cloud Resource Scheduling</h1>
-    <p>Simulate and compare FF, BFD, DRF, and FAS schedulers on Alibaba Cluster Trace 2017</p>
-    <div class="controls">
-      <label for="n-jobs" style="font-size:15px;color:#6e6e73;">Jobs to simulate</label>
-      <select id="n-jobs">
-        <option value="1000">1,000</option>
-        <option value="2000">2,000</option>
-        <option value="5000" selected>5,000</option>
-      </select>
-      <button class="btn-run" id="run-btn">Run Simulation</button>
-    </div>
+    <h1>FAS-X Dashboard</h1>
+    <p>Predictive, Migration- and Thermal-Aware Fragmentation Scheduling</p>
+    <div id="source-badge" class="source-badge" style="display:none;"></div>
   </section>
 
-  <!-- LOADING -->
-  <div class="loading" id="loading">
-    <div class="spinner"></div>
-    <p>Running simulation… this may take 10–30 seconds</p>
-  </div>
+  <!-- ERROR BANNER -->
+  <div class="error-msg" id="error-msg" style="display:none;"></div>
 
-  <!-- ERROR -->
-  <div class="error-msg" id="error-msg"></div>
-
-  <!-- RESULTS -->
-  <div class="results" id="results">
-
-    <h2 class="section-title">Scheduler Metrics</h2>
-
-    <!-- METRIC CARDS -->
-    <div class="cards-grid">
-
-      <div class="card" id="card-FF">
-        <h3>FF</h3>
-        <div class="metrics-body"></div>
+  <!-- SECTION 1: Policy Comparison -->
+  <main class="main-content">
+    <section id="section-comparison" class="content-section">
+      <h2 class="section-title">Policy Comparison</h2>
+      <p class="section-subtitle">Mean metrics across all seeds — lower is better for Energy, Migrations, and SLA Violations; higher is better for RFI.</p>
+      <div class="charts-grid" id="comparison-charts">
+        <div class="chart-card">
+          <h4>Energy (kWh)</h4>
+          <div class="chart-placeholder" id="ph-energy">No data — run <code>python run_experiments.py main</code></div>
+          <canvas id="chart-energy" style="display:none;"></canvas>
+        </div>
+        <div class="chart-card">
+          <h4>Migrations</h4>
+          <div class="chart-placeholder" id="ph-migrations">No data — run <code>python run_experiments.py main</code></div>
+          <canvas id="chart-migrations" style="display:none;"></canvas>
+        </div>
+        <div class="chart-card">
+          <h4>SLA Violations (%)</h4>
+          <div class="chart-placeholder" id="ph-sla">No data — run <code>python run_experiments.py main</code></div>
+          <canvas id="chart-sla" style="display:none;"></canvas>
+        </div>
+        <div class="chart-card">
+          <h4>Avg RFI (Fragmentation Index)</h4>
+          <div class="chart-placeholder" id="ph-rfi">No data — run <code>python run_experiments.py main</code></div>
+          <canvas id="chart-rfi" style="display:none;"></canvas>
+        </div>
       </div>
+    </section>
 
-      <div class="card" id="card-BFD">
-        <h3>BFD</h3>
-        <div class="metrics-body"></div>
+    <!-- SECTION 2: Time Series -->
+    <section id="section-timeseries" class="content-section">
+      <h2 class="section-title">Time-Series</h2>
+      <p class="section-subtitle">Per-step energy and utilisation over simulation time for key policies.</p>
+      <div class="charts-grid charts-grid-1col">
+        <div class="chart-card">
+          <h4>IT Power over Time (W)</h4>
+          <div class="chart-placeholder" id="ph-ts-power">No data — run <code>python run_experiments.py main</code></div>
+          <canvas id="chart-ts-power" style="display:none;"></canvas>
+        </div>
+        <div class="chart-card">
+          <h4>Active Node Utilisation over Time</h4>
+          <div class="chart-placeholder" id="ph-ts-util">No data — run <code>python run_experiments.py main</code></div>
+          <canvas id="chart-ts-util" style="display:none;"></canvas>
+        </div>
+        <div class="chart-card">
+          <h4>Supply Temperature over Time (°C)</h4>
+          <div class="chart-placeholder" id="ph-ts-temp">No data — run <code>python run_experiments.py main</code></div>
+          <canvas id="chart-ts-temp" style="display:none;"></canvas>
+        </div>
       </div>
+    </section>
 
-      <div class="card" id="card-DRF">
-        <h3>DRF</h3>
-        <div class="metrics-body"></div>
+    <!-- SECTION 3: Forecast Accuracy -->
+    <section id="section-forecast" class="content-section">
+      <h2 class="section-title">Forecast Accuracy</h2>
+      <p class="section-subtitle">Per-predictor MAPE (1-step and H-step) and 90% coverage from <code>forecast_accuracy.csv</code>.</p>
+      <div class="table-card">
+        <div class="chart-placeholder" id="ph-forecast">No data — run <code>python run_experiments.py main</code></div>
+        <table id="forecast-table" style="display:none;">
+          <thead>
+            <tr>
+              <th>Predictor</th>
+              <th>MAPE 1-step (%)</th>
+              <th>MAPE H-step (%)</th>
+              <th>Coverage 90% (%)</th>
+              <th>n</th>
+              <th>Series</th>
+            </tr>
+          </thead>
+          <tbody id="forecast-tbody"></tbody>
+        </table>
       </div>
+    </section>
 
-      <div class="card card-fas" id="card-FAS">
-        <h3>FAS <span class="badge-fas">NEW</span></h3>
-        <div class="metrics-body"></div>
+    <!-- SECTION 4: Migration Cost Sweep -->
+    <section id="section-migcost" class="content-section">
+      <h2 class="section-title">Migration Cost Sweep</h2>
+      <p class="section-subtitle">Total energy vs migration cost multiplier for key policies.</p>
+      <div class="charts-grid charts-grid-1col">
+        <div class="chart-card">
+          <h4>Total Energy (kWh) vs Migration Cost Multiplier</h4>
+          <div class="chart-placeholder" id="ph-migcost">No data — run <code>python run_experiments.py main</code></div>
+          <canvas id="chart-migcost" style="display:none;"></canvas>
+        </div>
       </div>
+    </section>
 
-    </div>
-
-    <!-- CHARTS -->
-    <h2 class="section-title">Performance Comparison</h2>
-    <div class="charts-grid">
-
-      <div class="chart-card">
-        <h4>Fragmentation Index (RFI)</h4>
-        <canvas id="chart-rfi"></canvas>
+    <!-- SECTION 5: Thermal Sensitivity -->
+    <section id="section-thermal" class="content-section">
+      <h2 class="section-title">Thermal Sensitivity</h2>
+      <p class="section-subtitle">Total energy vs recirculation factor for thermal-aware policies.</p>
+      <div class="charts-grid charts-grid-1col">
+        <div class="chart-card">
+          <h4>Total Energy (kWh) vs Recirculation Scale</h4>
+          <div class="chart-placeholder" id="ph-thermal">No data — run <code>python run_experiments.py main</code></div>
+          <canvas id="chart-thermal" style="display:none;"></canvas>
+        </div>
       </div>
-
-      <div class="chart-card">
-        <h4>Average Utilization</h4>
-        <canvas id="chart-util"></canvas>
-      </div>
-
-      <div class="chart-card">
-        <h4>Energy Consumption (kWh)</h4>
-        <canvas id="chart-energy"></canvas>
-      </div>
-
-      <div class="chart-card">
-        <h4>Jobs Accepted vs Rejected</h4>
-        <canvas id="chart-jobs"></canvas>
-      </div>
-
-    </div>
-  </div>
+    </section>
+  </main>
 
   <!-- FOOTER -->
   <footer>
-    Based on Beena et al., IEEE OJCS 2026
+    <span id="footer-source">FAS-X Review 2 Dashboard</span> &mdash;
+    Data from pre-generated experiment results. Run <code>python run_experiments.py main</code> to regenerate.
   </footer>
 
   <script src="/static/app.js"></script>
