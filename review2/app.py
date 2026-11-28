@@ -296,4 +296,5 @@ def metrics():
 # ---------------------------------------------------------------------------
 
 if __name__ == "__main__":
-    app.run(debug=False, port=5000)
+    # Port 5000 is taken by macOS AirPlay Receiver — use 5001 instead
+    app.run(debug=False, port=5001)
