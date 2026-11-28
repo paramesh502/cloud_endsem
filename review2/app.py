@@ -1,16 +1,24 @@
 """
-FAS-X Review 2 Dashboard — Flask backend.
-Reads pre-generated result files only; never runs the simulator.
+FAS-X Unified App — Flask backend.
+Tab 1: Live Simulation (POST /api/simulate runs fasx Simulator on synthetic workload)
+Tab 2: Research Results (reads pre-generated CSV/JSON files)
 """
 
 import csv
 import json
 import math
 import os
+import sys
 
-from flask import Flask, jsonify, render_template
+from flask import Flask, jsonify, render_template, request
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, ROOT)
+
+from fasx.config import SimConfig, policy_suite
+from fasx.simulator import Simulator
+from fasx.workload import make_synthetic
+
 app = Flask(__name__)
 
 # ---------------------------------------------------------------------------
@@ -61,6 +69,69 @@ def _downsample(lst, cap=500):
 def index():
     return render_template("index.html")
 
+
+# ---------------------------------------------------------------------------
+# POST /api/simulate  — Tab 1 live simulation
+# ---------------------------------------------------------------------------
+
+_SUITE = None  # lazily loaded
+
+def _get_suite():
+    global _SUITE
+    if _SUITE is None:
+        _SUITE = policy_suite()
+    return _SUITE
+
+
+@app.route("/api/simulate", methods=["POST"])
+def api_simulate():
+    try:
+        body = request.get_json(silent=True) or {}
+        policies_req = body.get("policies", ["FF", "FAS+C", "FAS-PMT"])
+        sim_hours = float(body.get("sim_hours", 6.0))
+        seed = int(body.get("seed", 1))
+
+        suite = _get_suite()
+
+        # Validate and cap policies
+        valid = [p for p in policies_req if p in suite]
+        if not valid:
+            return jsonify({"error": "No valid policy names supplied. Use names from policy_suite()."}), 500
+        valid = valid[:6]  # cap at 6
+
+        cfg = SimConfig(n_nodes=48, sim_hours=sim_hours, seed=seed)
+        wl = make_synthetic(cfg)
+
+        metrics_out = {}
+        for pname in valid:
+            pol_cfg = suite[pname]
+            sim = Simulator(cfg, wl, pol_cfg)
+            result = sim.run()
+            avg_active = result.get("avg_active_nodes", 0.0)
+            metrics_out[pname] = {
+                "energy_total_kwh": result.get("energy_total_kwh"),
+                "migrations":       result.get("migrations"),
+                "sla_violation_rate": result.get("sla_violation_rate"),
+                "avg_active_nodes": avg_active,
+                "mean_rfi":         result.get("mean_rfi"),
+                "job_acceptance":   result.get("job_acceptance"),
+                "nodes_freed":      round(48 - avg_active, 1),
+            }
+
+        return jsonify({
+            "policies": valid,
+            "metrics": metrics_out,
+            "sim_hours": sim_hours,
+            "n_jobs": wl.n_jobs,
+        })
+
+    except Exception as exc:
+        return jsonify({"error": str(exc)}), 500
+
+
+# ---------------------------------------------------------------------------
+# GET /api/results  — Tab 2 research results
+# ---------------------------------------------------------------------------
 
 @app.route("/api/results")
 def api_results():
@@ -174,24 +245,20 @@ def _build_metrics_text():
     if rdir is None:
         return "# results not found — run python run_experiments.py main first\n"
 
-    # Load from primary results dir (real data preferred)
     rows = _read_csv(os.path.join(rdir, "main_raw.csv"))
 
-    # Also load synthetic results and merge in any policies not already present
-    # (e.g. FAS+SLA may only exist in synthetic if real-data experiments haven't been re-run)
     synt_path = os.path.join(ROOT, "results", "main_raw.csv")
     if synt_path != os.path.join(rdir, "main_raw.csv") and os.path.isfile(synt_path):
         synt_rows = _read_csv(synt_path)
         real_policies = {r.get("policy") for r in rows}
         for r in synt_rows:
             if r.get("policy") not in real_policies:
-                rows.append(r)  # fill in missing policies from synthetic
+                rows.append(r)
 
     main_rows = [r for r in rows if r.get("tag", "main") == "main"]
     if not main_rows:
         main_rows = rows
 
-    # aggregate: mean over seeds per policy
     agg = {}
     for r in main_rows:
         p = r.get("policy", "")

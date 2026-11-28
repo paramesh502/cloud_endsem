@@ -1,6 +1,7 @@
 /**
- * FAS-X Review 2 Dashboard — frontend logic
- * Fetches all /api endpoints on load and renders Chart.js charts + tables.
+ * FAS-X Unified Dashboard — frontend logic
+ * Tab 1: Live Simulation  (POST /api/simulate)
+ * Tab 2: Research Results (GET /api/results, /api/timeseries, /api/forecast, /api/sweeps)
  */
 
 "use strict";
@@ -9,6 +10,8 @@
 // Colour helpers
 // ---------------------------------------------------------------------------
 const FAS_BLUE   = "#0071e3";
+const FAS_PMT    = "#0051a8";
+const SLA_BLUE   = "#30b0c7";
 const GRAY_DARK  = "#636366";
 const GRAY_MID   = "#8e8e93";
 const GRAY_LIGHT = "#aeaeb2";
@@ -17,10 +20,12 @@ const GRAY_PALE  = "#c7c7cc";
 /** Policies that belong to the FAS family. */
 const FAS_FAMILY = new Set([
   "FAS", "FAS+C", "FAS+P", "FAS+M", "FAS+T",
-  "FAS+MT", "FAS+PM", "FAS+PT", "FAS-PMT",
+  "FAS+MT", "FAS+PM", "FAS+PT", "FAS-PMT", "FAS+SLA",
 ]);
 
 function policyColor(name) {
+  if (name === "FAS-PMT") return FAS_PMT;
+  if (name === "FAS+SLA") return SLA_BLUE;
   return FAS_FAMILY.has(name) ? FAS_BLUE : GRAY_MID;
 }
 
@@ -98,6 +103,11 @@ function fmt2(v) {
   return Number(v).toLocaleString(undefined, { maximumFractionDigits: 2 });
 }
 
+function fmtPct(v) {
+  if (v == null) return "—";
+  return (Number(v) * 100).toFixed(2) + "%";
+}
+
 function showError(msg) {
   const el = document.getElementById("error-msg");
   el.textContent = msg;
@@ -117,8 +127,171 @@ function activateCanvas(phId, canvasId) {
 }
 
 // ---------------------------------------------------------------------------
-// Render: policy comparison bar charts
+// Tab switching
 // ---------------------------------------------------------------------------
+let researchLoaded = false;
+
+function activateTab(tabId) {
+  document.querySelectorAll(".tab-btn").forEach(btn => {
+    btn.classList.toggle("active", btn.dataset.tab === tabId);
+  });
+  document.querySelectorAll(".tab-content").forEach(el => {
+    el.classList.toggle("active", el.id === tabId);
+  });
+  if (tabId === "tab-research" && !researchLoaded) {
+    researchLoaded = true;
+    fetchResearchData();
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Tab 1 — Live Simulation
+// ---------------------------------------------------------------------------
+
+/** Store Chart instances so we can destroy them before re-creating. */
+const chartRefs = {};
+
+function destroyChart(key) {
+  if (chartRefs[key]) {
+    chartRefs[key].destroy();
+    delete chartRefs[key];
+  }
+}
+
+function buildSimBarChart(canvasId, labels, values, colors) {
+  const key = canvasId;
+  destroyChart(key);
+  const ctx = document.getElementById(canvasId);
+  if (!ctx) return;
+  chartRefs[key] = new Chart(ctx, {
+    type: "bar",
+    data: {
+      labels,
+      datasets: [{
+        data: values,
+        backgroundColor: colors.map(c => hex2rgba(c, 0.75)),
+        borderColor: colors,
+        borderWidth: 1.5,
+        borderRadius: 6,
+        borderSkipped: false,
+      }],
+    },
+    options: commonBarOptions(""),
+  });
+}
+
+function renderSimCards(policies, metrics) {
+  const container = document.getElementById("sim-cards");
+  container.innerHTML = "";
+  policies.forEach(pname => {
+    const m = metrics[pname] || {};
+    const isFas = FAS_FAMILY.has(pname);
+    const cardClass = isFas ? "card card-fas" : "card card-baseline";
+    const badge = isFas ? '<span class="badge-fas">FAS</span>' : "";
+    container.innerHTML += `
+      <div class="${cardClass}">
+        <h3>${pname}${badge}</h3>
+        <div class="metric-row">
+          <span class="metric-label">Energy (kWh)</span>
+          <span class="metric-value">${fmt2(m.energy_total_kwh)}</span>
+        </div>
+        <div class="metric-row">
+          <span class="metric-label">Migrations</span>
+          <span class="metric-value">${fmt2(m.migrations)}</span>
+        </div>
+        <div class="metric-row">
+          <span class="metric-label">SLA Violations</span>
+          <span class="metric-value">${fmtPct(m.sla_violation_rate)}</span>
+        </div>
+        <div class="metric-row">
+          <span class="metric-label">RFI</span>
+          <span class="metric-value">${fmt2(m.mean_rfi)}</span>
+        </div>
+        <div class="metric-row">
+          <span class="metric-label">Active Nodes</span>
+          <span class="metric-value">${fmt2(m.avg_active_nodes)}</span>
+        </div>
+        <div class="metric-row">
+          <span class="metric-label">Job Acceptance</span>
+          <span class="metric-value">${fmtPct(m.job_acceptance)}</span>
+        </div>
+      </div>
+    `;
+  });
+}
+
+function renderSimCharts(policies, metrics) {
+  const colors = policies.map(p => policyColor(p));
+  buildSimBarChart(
+    "chart-sim-energy", policies,
+    policies.map(p => metrics[p]?.energy_total_kwh ?? null),
+    colors
+  );
+  buildSimBarChart(
+    "chart-sim-migrations", policies,
+    policies.map(p => metrics[p]?.migrations ?? null),
+    colors
+  );
+  buildSimBarChart(
+    "chart-sim-sla", policies,
+    policies.map(p => metrics[p]?.sla_violation_rate != null ? metrics[p].sla_violation_rate * 100 : null),
+    colors
+  );
+  buildSimBarChart(
+    "chart-sim-rfi", policies,
+    policies.map(p => metrics[p]?.mean_rfi ?? null),
+    colors
+  );
+}
+
+async function runSimulation() {
+  const checkedBoxes = document.querySelectorAll('input[name="policy"]:checked');
+  const policies = Array.from(checkedBoxes).map(cb => cb.value);
+  if (policies.length === 0) {
+    showError("Select at least one policy to simulate.");
+    return;
+  }
+
+  const n_jobs = parseInt(document.getElementById("sim-njobs").value, 10);
+  const sim_hours = parseFloat(document.getElementById("sim-hours").value);
+  const seed = parseInt(document.getElementById("sim-seed").value, 10);
+
+  // Hide previous results and errors, show spinner
+  document.getElementById("sim-results").style.display = "none";
+  document.getElementById("error-msg").style.display = "none";
+  document.getElementById("sim-loading").style.display = "block";
+  document.getElementById("btn-run-sim").disabled = true;
+
+  try {
+    const res = await fetch("/api/simulate", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ policies, n_jobs, sim_hours, seed }),
+    });
+    const data = await res.json();
+
+    document.getElementById("sim-loading").style.display = "none";
+    document.getElementById("btn-run-sim").disabled = false;
+
+    if (data.error) {
+      showError("Simulation error: " + data.error);
+      return;
+    }
+
+    renderSimCards(data.policies, data.metrics);
+    renderSimCharts(data.policies, data.metrics);
+    document.getElementById("sim-results").style.display = "block";
+  } catch (err) {
+    document.getElementById("sim-loading").style.display = "none";
+    document.getElementById("btn-run-sim").disabled = false;
+    showError("Request failed: " + err.message);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Tab 2 — Research Results (existing render functions, unchanged)
+// ---------------------------------------------------------------------------
+
 function renderComparisonCharts(data) {
   const { policies, metrics } = data;
   if (!policies || policies.length === 0) {
@@ -126,7 +299,6 @@ function renderComparisonCharts(data) {
     return;
   }
 
-  // Sort: baselines first, then FAS family
   const sorted = [...policies].sort((a, b) => {
     const fa = FAS_FAMILY.has(a), fb = FAS_FAMILY.has(b);
     if (fa === fb) return a.localeCompare(b);
@@ -171,9 +343,6 @@ function renderComparisonCharts(data) {
   });
 }
 
-// ---------------------------------------------------------------------------
-// Render: time-series line charts
-// ---------------------------------------------------------------------------
 function renderTimeseries(tsData) {
   const policies = Object.keys(tsData);
   if (policies.length === 0) {
@@ -183,13 +352,11 @@ function renderTimeseries(tsData) {
     return;
   }
 
-  // Pick a small set of representative policies to keep charts readable
   const want = ["FAS-PMT", "FAS+C", "FF", "BF"];
   const plotPolicies = want.filter(p => tsData[p]).concat(
     policies.filter(p => !want.includes(p))
   ).slice(0, 4);
 
-  // Line colour per policy (use policyColor, but vary shade for multiples)
   const lineColors = plotPolicies.map(p => policyColor(p));
 
   function makeDatasets(key) {
@@ -238,9 +405,6 @@ function renderTimeseries(tsData) {
   buildLineChart("chart-ts-temp",  "ph-ts-temp",  "t_sup");
 }
 
-// ---------------------------------------------------------------------------
-// Render: forecast accuracy table
-// ---------------------------------------------------------------------------
 function renderForecastTable(rows) {
   if (!rows || rows.length === 0) {
     showPlaceholder("ph-forecast", "No data — run python run_experiments.py main");
@@ -264,16 +428,12 @@ function renderForecastTable(rows) {
   `).join("");
 }
 
-// ---------------------------------------------------------------------------
-// Render: migration cost sweep
-// ---------------------------------------------------------------------------
 function renderMigcostChart(rows) {
   if (!rows || rows.length === 0) {
     showPlaceholder("ph-migcost", "No data — run python run_experiments.py main");
     return;
   }
 
-  // group by policy, x = tag, y = energy_total_kwh
   const byPolicy = {};
   rows.forEach(r => {
     const p = r.policy;
@@ -281,7 +441,6 @@ function renderMigcostChart(rows) {
     byPolicy[p].push(r);
   });
 
-  // Sort by tag label
   const tagOrder = ["mig x1", "mig x5", "mig x25", "mig x100"];
   const policies = Object.keys(byPolicy);
   const labels = [...new Set(rows.map(r => r.tag))].sort(
@@ -306,17 +465,13 @@ function renderMigcostChart(rows) {
   activateCanvas("ph-migcost", "chart-migcost");
   const ctx = document.getElementById("chart-migcost");
   if (!ctx) return;
-  const opts = commonLineOptions();
   new Chart(ctx, {
     type: "line",
     data: { labels, datasets },
-    options: opts,
+    options: commonLineOptions(),
   });
 }
 
-// ---------------------------------------------------------------------------
-// Render: thermal sensitivity
-// ---------------------------------------------------------------------------
 function renderThermalChart(rows) {
   if (!rows || rows.length === 0) {
     showPlaceholder("ph-thermal", "No data — run python run_experiments.py main");
@@ -361,10 +516,7 @@ function renderThermalChart(rows) {
   });
 }
 
-// ---------------------------------------------------------------------------
-// Bootstrap — fetch all endpoints in parallel
-// ---------------------------------------------------------------------------
-async function loadAll() {
+async function fetchResearchData() {
   const [resultsRes, tsRes, forecastRes, sweepsRes] = await Promise.allSettled([
     fetch("/api/results"),
     fetch("/api/timeseries"),
@@ -372,14 +524,13 @@ async function loadAll() {
     fetch("/api/sweeps"),
   ]);
 
-  // --- results ---
+  // results
   if (resultsRes.status === "fulfilled" && resultsRes.value.ok) {
     try {
       const data = await resultsRes.value.json();
       if (data.error) {
         showError(data.error);
       } else {
-        // Update source badge
         const badge = document.getElementById("source-badge");
         if (badge) {
           badge.textContent = data.source === "real" ? "Real Alibaba Trace" : "Synthetic Workload";
@@ -397,7 +548,7 @@ async function loadAll() {
     showError("Could not load results from /api/results.");
   }
 
-  // --- timeseries ---
+  // timeseries
   if (tsRes.status === "fulfilled" && tsRes.value.ok) {
     try {
       const tsJson = await tsRes.value.json();
@@ -409,7 +560,7 @@ async function loadAll() {
     }
   }
 
-  // --- forecast ---
+  // forecast
   if (forecastRes.status === "fulfilled" && forecastRes.value.ok) {
     try {
       const fcJson = await forecastRes.value.json();
@@ -419,7 +570,7 @@ async function loadAll() {
     }
   }
 
-  // --- sweeps ---
+  // sweeps
   if (sweepsRes.status === "fulfilled" && sweepsRes.value.ok) {
     try {
       const swJson = await sweepsRes.value.json();
@@ -432,4 +583,19 @@ async function loadAll() {
   }
 }
 
-document.addEventListener("DOMContentLoaded", loadAll);
+// ---------------------------------------------------------------------------
+// Bootstrap
+// ---------------------------------------------------------------------------
+document.addEventListener("DOMContentLoaded", () => {
+  // Wire up tab buttons
+  document.querySelectorAll(".tab-btn").forEach(btn => {
+    btn.addEventListener("click", () => activateTab(btn.dataset.tab));
+  });
+
+  // Wire up simulation run button
+  const runBtn = document.getElementById("btn-run-sim");
+  if (runBtn) runBtn.addEventListener("click", runSimulation);
+
+  // Start on Tab 1
+  activateTab("tab-sim");
+});

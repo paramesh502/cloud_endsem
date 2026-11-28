@@ -12,124 +12,252 @@
   <!-- NAV -->
   <nav>
     <span class="nav-title">FAS-X Dashboard</span>
-    <span class="nav-subtitle">Review 2 — Research Results</span>
+    <span class="nav-subtitle">Live Simulation &amp; Research Results</span>
   </nav>
 
   <!-- HERO -->
   <section class="hero">
     <h1>FAS-X Dashboard</h1>
     <p>Predictive, Migration- and Thermal-Aware Fragmentation Scheduling</p>
-    <div id="source-badge" class="source-badge" style="display:none;"></div>
   </section>
 
   <!-- ERROR BANNER -->
   <div class="error-msg" id="error-msg" style="display:none;"></div>
 
-  <!-- SECTION 1: Policy Comparison -->
-  <main class="main-content">
-    <section id="section-comparison" class="content-section">
-      <h2 class="section-title">Policy Comparison</h2>
-      <p class="section-subtitle">Mean metrics across all seeds — lower is better for Energy, Migrations, and SLA Violations; higher is better for RFI.</p>
-      <div class="charts-grid" id="comparison-charts">
-        <div class="chart-card">
-          <h4>Energy (kWh)</h4>
-          <div class="chart-placeholder" id="ph-energy">No data — run <code>python run_experiments.py main</code></div>
-          <canvas id="chart-energy" style="display:none;"></canvas>
-        </div>
-        <div class="chart-card">
-          <h4>Migrations</h4>
-          <div class="chart-placeholder" id="ph-migrations">No data — run <code>python run_experiments.py main</code></div>
-          <canvas id="chart-migrations" style="display:none;"></canvas>
-        </div>
-        <div class="chart-card">
-          <h4>SLA Violations (%)</h4>
-          <div class="chart-placeholder" id="ph-sla">No data — run <code>python run_experiments.py main</code></div>
-          <canvas id="chart-sla" style="display:none;"></canvas>
-        </div>
-        <div class="chart-card">
-          <h4>Avg RFI (Fragmentation Index)</h4>
-          <div class="chart-placeholder" id="ph-rfi">No data — run <code>python run_experiments.py main</code></div>
-          <canvas id="chart-rfi" style="display:none;"></canvas>
-        </div>
-      </div>
+  <!-- TABS -->
+  <div class="tabs">
+    <button class="tab-btn active" data-tab="tab-sim">Live Simulation</button>
+    <button class="tab-btn" data-tab="tab-research">Research Results</button>
+  </div>
+
+  <!-- ================================================================
+       TAB 1: Live Simulation
+       ================================================================ -->
+  <div class="tab-content active" id="tab-sim">
+
+    <section class="hero" style="padding-top:32px; padding-bottom:16px;">
+      <p style="font-size:16px; color:#1d1d1f; max-width:700px;">
+        Run any combination of scheduling policies on a synthetic workload and compare results instantly.
+      </p>
     </section>
 
-    <!-- SECTION 2: Time Series -->
-    <section id="section-timeseries" class="content-section">
-      <h2 class="section-title">Time-Series</h2>
-      <p class="section-subtitle">Per-step energy and utilisation over simulation time for key policies.</p>
-      <div class="charts-grid charts-grid-1col">
-        <div class="chart-card">
-          <h4>IT Power over Time (W)</h4>
-          <div class="chart-placeholder" id="ph-ts-power">No data — run <code>python run_experiments.py main</code></div>
-          <canvas id="chart-ts-power" style="display:none;"></canvas>
+    <!-- Policy checkboxes grouped -->
+    <div class="policy-groups">
+      <div>
+        <div class="policy-group">
+          <h4>Baselines</h4>
+          <label class="policy-checkbox"><input type="checkbox" name="policy" value="FF" checked> FF</label>
+          <label class="policy-checkbox"><input type="checkbox" name="policy" value="BF"> BF</label>
+          <label class="policy-checkbox"><input type="checkbox" name="policy" value="DRF"> DRF</label>
+          <label class="policy-checkbox"><input type="checkbox" name="policy" value="FAS"> FAS</label>
         </div>
-        <div class="chart-card">
-          <h4>Active Node Utilisation over Time</h4>
-          <div class="chart-placeholder" id="ph-ts-util">No data — run <code>python run_experiments.py main</code></div>
-          <canvas id="chart-ts-util" style="display:none;"></canvas>
-        </div>
-        <div class="chart-card">
-          <h4>Supply Temperature over Time (°C)</h4>
-          <div class="chart-placeholder" id="ph-ts-temp">No data — run <code>python run_experiments.py main</code></div>
-          <canvas id="chart-ts-temp" style="display:none;"></canvas>
+        <div class="policy-group" style="margin-top:20px;">
+          <h4>Consolidation</h4>
+          <label class="policy-checkbox"><input type="checkbox" name="policy" value="FF+C"> FF+C</label>
+          <label class="policy-checkbox"><input type="checkbox" name="policy" value="BF+C"> BF+C</label>
+          <label class="policy-checkbox"><input type="checkbox" name="policy" value="FAS+C" checked> FAS+C</label>
         </div>
       </div>
+      <div>
+        <div class="policy-group">
+          <h4>Extensions</h4>
+          <label class="policy-checkbox"><input type="checkbox" name="policy" value="FAS+P"> FAS+P</label>
+          <label class="policy-checkbox"><input type="checkbox" name="policy" value="FAS+M"> FAS+M</label>
+          <label class="policy-checkbox"><input type="checkbox" name="policy" value="FAS+T"> FAS+T</label>
+          <label class="policy-checkbox"><input type="checkbox" name="policy" value="FAS+SLA"> FAS+SLA</label>
+        </div>
+        <div class="policy-group" style="margin-top:20px;">
+          <h4>Combined</h4>
+          <label class="policy-checkbox"><input type="checkbox" name="policy" value="FAS+PM"> FAS+PM</label>
+          <label class="policy-checkbox"><input type="checkbox" name="policy" value="FAS+PT"> FAS+PT</label>
+          <label class="policy-checkbox"><input type="checkbox" name="policy" value="FAS+MT"> FAS+MT</label>
+          <label class="policy-checkbox"><input type="checkbox" name="policy" value="FAS-PMT" checked> FAS-PMT</label>
+        </div>
+      </div>
+    </div>
+
+    <!-- Run controls -->
+    <div class="sim-controls">
+      <div>
+        <label for="sim-njobs">Jobs</label>
+        <select id="sim-njobs">
+          <option value="500">500</option>
+          <option value="1000">1 000</option>
+          <option value="2000" selected>2 000</option>
+          <option value="5000">5 000</option>
+        </select>
+      </div>
+      <div>
+        <label for="sim-hours">Sim hours</label>
+        <select id="sim-hours">
+          <option value="3">3 h</option>
+          <option value="6" selected>6 h</option>
+          <option value="12">12 h</option>
+          <option value="24">24 h</option>
+        </select>
+      </div>
+      <div>
+        <label for="sim-seed">Seed</label>
+        <input type="number" id="sim-seed" value="1" min="0" max="99999"
+               style="width:90px; padding:10px 12px; border:1px solid #d2d2d7; border-radius:10px; font-size:15px; font-family:inherit;" />
+      </div>
+      <button class="btn-run" id="btn-run-sim">Run Simulation</button>
+    </div>
+
+    <!-- Spinner -->
+    <div class="loading" id="sim-loading" style="display:none;">
+      <div class="spinner"></div>
+      <p>Simulating&hellip;</p>
+    </div>
+
+    <!-- Results -->
+    <div id="sim-results" style="display:none;">
+      <div class="results" style="display:block;">
+        <h2 class="section-title">Results</h2>
+        <div class="cards-grid" id="sim-cards"></div>
+        <div class="charts-grid">
+          <div class="chart-card">
+            <h4>Total Energy (kWh)</h4>
+            <canvas id="chart-sim-energy"></canvas>
+          </div>
+          <div class="chart-card">
+            <h4>Migrations</h4>
+            <canvas id="chart-sim-migrations"></canvas>
+          </div>
+          <div class="chart-card">
+            <h4>SLA Violations (%)</h4>
+            <canvas id="chart-sim-sla"></canvas>
+          </div>
+          <div class="chart-card">
+            <h4>Mean RFI</h4>
+            <canvas id="chart-sim-rfi"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /tab-sim -->
+
+
+  <!-- ================================================================
+       TAB 2: Research Results
+       ================================================================ -->
+  <div class="tab-content" id="tab-research">
+
+    <section class="hero" style="padding-top:32px; padding-bottom:8px;">
+      <div id="source-badge" class="source-badge" style="display:none;"></div>
     </section>
 
-    <!-- SECTION 3: Forecast Accuracy -->
-    <section id="section-forecast" class="content-section">
-      <h2 class="section-title">Forecast Accuracy</h2>
-      <p class="section-subtitle">Per-predictor MAPE (1-step and H-step) and 90% coverage from <code>forecast_accuracy.csv</code>.</p>
-      <div class="table-card">
-        <div class="chart-placeholder" id="ph-forecast">No data — run <code>python run_experiments.py main</code></div>
-        <table id="forecast-table" style="display:none;">
-          <thead>
-            <tr>
-              <th>Predictor</th>
-              <th>MAPE 1-step (%)</th>
-              <th>MAPE H-step (%)</th>
-              <th>Coverage 90% (%)</th>
-              <th>n</th>
-              <th>Series</th>
-            </tr>
-          </thead>
-          <tbody id="forecast-tbody"></tbody>
-        </table>
-      </div>
-    </section>
+    <main class="main-content">
 
-    <!-- SECTION 4: Migration Cost Sweep -->
-    <section id="section-migcost" class="content-section">
-      <h2 class="section-title">Migration Cost Sweep</h2>
-      <p class="section-subtitle">Total energy vs migration cost multiplier for key policies.</p>
-      <div class="charts-grid charts-grid-1col">
-        <div class="chart-card">
-          <h4>Total Energy (kWh) vs Migration Cost Multiplier</h4>
-          <div class="chart-placeholder" id="ph-migcost">No data — run <code>python run_experiments.py main</code></div>
-          <canvas id="chart-migcost" style="display:none;"></canvas>
+      <!-- Policy Comparison -->
+      <section id="section-comparison" class="content-section">
+        <h2 class="section-title">Policy Comparison</h2>
+        <p class="section-subtitle">Mean metrics across all seeds — lower is better for Energy, Migrations, and SLA Violations; higher is better for RFI.</p>
+        <div class="charts-grid" id="comparison-charts">
+          <div class="chart-card">
+            <h4>Energy (kWh)</h4>
+            <div class="chart-placeholder" id="ph-energy">No data — run <code>python run_experiments.py main</code></div>
+            <canvas id="chart-energy" style="display:none;"></canvas>
+          </div>
+          <div class="chart-card">
+            <h4>Migrations</h4>
+            <div class="chart-placeholder" id="ph-migrations">No data — run <code>python run_experiments.py main</code></div>
+            <canvas id="chart-migrations" style="display:none;"></canvas>
+          </div>
+          <div class="chart-card">
+            <h4>SLA Violations (%)</h4>
+            <div class="chart-placeholder" id="ph-sla">No data — run <code>python run_experiments.py main</code></div>
+            <canvas id="chart-sla" style="display:none;"></canvas>
+          </div>
+          <div class="chart-card">
+            <h4>Avg RFI (Fragmentation Index)</h4>
+            <div class="chart-placeholder" id="ph-rfi">No data — run <code>python run_experiments.py main</code></div>
+            <canvas id="chart-rfi" style="display:none;"></canvas>
+          </div>
         </div>
-      </div>
-    </section>
+      </section>
 
-    <!-- SECTION 5: Thermal Sensitivity -->
-    <section id="section-thermal" class="content-section">
-      <h2 class="section-title">Thermal Sensitivity</h2>
-      <p class="section-subtitle">Total energy vs recirculation factor for thermal-aware policies.</p>
-      <div class="charts-grid charts-grid-1col">
-        <div class="chart-card">
-          <h4>Total Energy (kWh) vs Recirculation Scale</h4>
-          <div class="chart-placeholder" id="ph-thermal">No data — run <code>python run_experiments.py main</code></div>
-          <canvas id="chart-thermal" style="display:none;"></canvas>
+      <!-- Time Series -->
+      <section id="section-timeseries" class="content-section">
+        <h2 class="section-title">Time-Series</h2>
+        <p class="section-subtitle">Per-step energy and utilisation over simulation time for key policies.</p>
+        <div class="charts-grid charts-grid-1col">
+          <div class="chart-card">
+            <h4>IT Power over Time (W)</h4>
+            <div class="chart-placeholder" id="ph-ts-power">No data — run <code>python run_experiments.py main</code></div>
+            <canvas id="chart-ts-power" style="display:none;"></canvas>
+          </div>
+          <div class="chart-card">
+            <h4>Active Node Utilisation over Time</h4>
+            <div class="chart-placeholder" id="ph-ts-util">No data — run <code>python run_experiments.py main</code></div>
+            <canvas id="chart-ts-util" style="display:none;"></canvas>
+          </div>
+          <div class="chart-card">
+            <h4>Supply Temperature over Time (°C)</h4>
+            <div class="chart-placeholder" id="ph-ts-temp">No data — run <code>python run_experiments.py main</code></div>
+            <canvas id="chart-ts-temp" style="display:none;"></canvas>
+          </div>
         </div>
-      </div>
-    </section>
-  </main>
+      </section>
+
+      <!-- Forecast Accuracy -->
+      <section id="section-forecast" class="content-section">
+        <h2 class="section-title">Forecast Accuracy</h2>
+        <p class="section-subtitle">Per-predictor MAPE (1-step and H-step) and 90% coverage from <code>forecast_accuracy.csv</code>.</p>
+        <div class="table-card">
+          <div class="chart-placeholder" id="ph-forecast">No data — run <code>python run_experiments.py main</code></div>
+          <table id="forecast-table" style="display:none;">
+            <thead>
+              <tr>
+                <th>Predictor</th>
+                <th>MAPE 1-step (%)</th>
+                <th>MAPE H-step (%)</th>
+                <th>Coverage 90% (%)</th>
+                <th>n</th>
+                <th>Series</th>
+              </tr>
+            </thead>
+            <tbody id="forecast-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Migration Cost Sweep -->
+      <section id="section-migcost" class="content-section">
+        <h2 class="section-title">Migration Cost Sweep</h2>
+        <p class="section-subtitle">Total energy vs migration cost multiplier for key policies.</p>
+        <div class="charts-grid charts-grid-1col">
+          <div class="chart-card">
+            <h4>Total Energy (kWh) vs Migration Cost Multiplier</h4>
+            <div class="chart-placeholder" id="ph-migcost">No data — run <code>python run_experiments.py main</code></div>
+            <canvas id="chart-migcost" style="display:none;"></canvas>
+          </div>
+        </div>
+      </section>
+
+      <!-- Thermal Sensitivity -->
+      <section id="section-thermal" class="content-section">
+        <h2 class="section-title">Thermal Sensitivity</h2>
+        <p class="section-subtitle">Total energy vs recirculation factor for thermal-aware policies.</p>
+        <div class="charts-grid charts-grid-1col">
+          <div class="chart-card">
+            <h4>Total Energy (kWh) vs Recirculation Scale</h4>
+            <div class="chart-placeholder" id="ph-thermal">No data — run <code>python run_experiments.py main</code></div>
+            <canvas id="chart-thermal" style="display:none;"></canvas>
+          </div>
+        </div>
+      </section>
+
+    </main>
+
+  </div><!-- /tab-research -->
 
   <!-- FOOTER -->
   <footer>
-    <span id="footer-source">FAS-X Review 2 Dashboard</span> &mdash;
-    Data from pre-generated experiment results. Run <code>python run_experiments.py main</code> to regenerate.
+    <span id="footer-source">FAS-X Dashboard</span> &mdash;
+    Live simulation on synthetic workloads &bull; Research results from pre-generated experiments.
+    Run <code>python run_experiments.py main</code> to regenerate.
   </footer>
 
   <script src="/static/app.js"></script>
