@@ -1,6 +1,9 @@
 # macOS
 .DS_Store
 
+# Large PDF (store separately)
+*.pdf
+
 # Python
 __pycache__/
 *.pyc
