@@ -1,0 +1,8 @@
+numpy
+pandas
+matplotlib
+tabulate          # markdown tables in the report scripts
+scikit-learn      # optional: only for the MLP predictor
+pytest            # tests
+flask             # only for the Review-1 web UI
+kubernetes        # only for k8s/replay.py --apply

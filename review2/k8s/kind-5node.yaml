@@ -1,0 +1,12 @@
+# 5 worker nodes + 1 control plane, running as Docker containers on your laptop.
+#   kind create cluster --name fas --config k8s/kind-5node.yaml
+# Worker names become: fas-worker, fas-worker2, ... fas-worker5
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+nodes:
+  - role: control-plane
+  - role: worker
+  - role: worker
+  - role: worker
+  - role: worker
+  - role: worker
