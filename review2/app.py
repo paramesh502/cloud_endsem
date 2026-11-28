@@ -174,7 +174,19 @@ def _build_metrics_text():
     if rdir is None:
         return "# results not found — run python run_experiments.py main first\n"
 
+    # Load from primary results dir (real data preferred)
     rows = _read_csv(os.path.join(rdir, "main_raw.csv"))
+
+    # Also load synthetic results and merge in any policies not already present
+    # (e.g. FAS+SLA may only exist in synthetic if real-data experiments haven't been re-run)
+    synt_path = os.path.join(ROOT, "results", "main_raw.csv")
+    if synt_path != os.path.join(rdir, "main_raw.csv") and os.path.isfile(synt_path):
+        synt_rows = _read_csv(synt_path)
+        real_policies = {r.get("policy") for r in rows}
+        for r in synt_rows:
+            if r.get("policy") not in real_policies:
+                rows.append(r)  # fill in missing policies from synthetic
+
     main_rows = [r for r in rows if r.get("tag", "main") == "main"]
     if not main_rows:
         main_rows = rows

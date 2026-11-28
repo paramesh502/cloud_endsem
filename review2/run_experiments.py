@@ -461,7 +461,7 @@ def main():
     ap.add_argument("--nodes", type=int, default=48)
     ap.add_argument("--out", default=None, help="default: results (synthetic) / results_real (real trace)")
     ap.add_argument("--append", action="store_true", help="merge into existing *_raw.csv (resumable)")
-    ap.add_argument("--policies", type=str, nargs="+", default=None, help="space-separated list, e.g. FF BF FAS+C (also accepts a single comma-separated string)")
+    ap.add_argument("--policies", type=str, nargs="+", default=None, help="space-separated list, e.g. --policies FF BF FAS+C FAS+SLA")
     ap.add_argument("--trace-dir", default=None, help="folder with the REAL Alibaba v2017 CSVs (default: synthetic)")
     ap.add_argument("--start-s", type=float, default=3600.0, help="real trace: window start (trace seconds)")
     ap.add_argument("--load-scale", type=float, default=1.0, help="real trace: x real per-machine load")
