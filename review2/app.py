@@ -295,6 +295,13 @@ def metrics():
 
 # ---------------------------------------------------------------------------
 
+@app.route("/health")
+def health():
+    return {"status": "ok", "port": 5003}, 200
+
+
+# ---------------------------------------------------------------------------
+
 if __name__ == "__main__":
     # macOS reserves 5000 (AirPlay) and 5001 (sometimes AirPlay too) — use 5002
-    app.run(debug=False, port=5002)
+    app.run(debug=False, port=5003)

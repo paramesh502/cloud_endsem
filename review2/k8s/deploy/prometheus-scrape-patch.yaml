@@ -1,0 +1,11 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-extra-scrape
+  namespace: fas
+data:
+  extra-scrape.yaml: |
+    - job_name: 'fas-app'
+      static_configs:
+        - targets: ['fas-app-service.fas.svc.cluster.local:5003']
+      metrics_path: /metrics

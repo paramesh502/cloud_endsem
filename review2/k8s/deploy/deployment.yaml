@@ -1,0 +1,34 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: fas-app
+  namespace: fas
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: fas-app
+  template:
+    metadata:
+      labels:
+        app: fas-app
+    spec:
+      containers:
+      - name: fas-app
+        image: fas-app:latest
+        imagePullPolicy: Never
+        ports:
+        - containerPort: 5003
+        resources:
+          requests:
+            cpu: "250m"
+            memory: "256Mi"
+          limits:
+            cpu: "500m"
+            memory: "512Mi"
+        readinessProbe:
+          httpGet:
+            path: /health
+            port: 5003
+          initialDelaySeconds: 5
+          periodSeconds: 10

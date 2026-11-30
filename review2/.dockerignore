@@ -1,0 +1,7 @@
+data/
+results/
+results_real/
+__pycache__/
+*.pyc
+.git/
+.agents/
