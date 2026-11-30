@@ -180,6 +180,81 @@ def exp_thermal(args, out):
     return df
 
 
+def exp_isolate(args, out):
+    """Isolate prediction from consolidation — answers: does prediction alone
+    explain the energy/SLA/migration change, or is it the smart consolidator?
+
+    Four configurations chosen to form a 2×2 factorial:
+        FAS        : prediction=Off, consolidation=None   (baseline)
+        FAS+C      : prediction=Off, consolidation=Smart  (consolidation effect)
+        FAS+Pred   : prediction=On,  consolidation=None   (prediction effect)
+        FAS+PC     : prediction=On,  consolidation=Smart  (combined)
+
+    FAS+PC == FAS+P with an explicit name. We run both so the main table
+    is not affected.
+    """
+    print("== isolation: prediction vs consolidation (2x2 factorial) ==")
+    policies = ["FAS", "FAS+C", "FAS+Pred", "FAS+PC"]
+    df = run_policies(policies, args.seeds[:3], args, tag="isolate")
+    df = save(df, f"{out}/isolate_raw.csv", args)
+    # Print a readable summary
+    cols = ["policy", "energy_total_kwh", "migrations", "sla_violation_rate",
+            "mean_rfi", "avg_active_nodes"]
+    g = df.groupby("policy")[["energy_total_kwh", "migrations",
+                               "sla_violation_rate", "mean_rfi",
+                               "avg_active_nodes"]].mean().round(3)
+    g = g.loc[[p for p in policies if p in g.index]]
+    print(g.to_string())
+    return df
+
+
+def exp_uwake(args, out):
+    """Sweep u_wake threshold to show its effect on wakeups, migrations and SLA.
+
+    Correction from peer review: a LOWER u_wake causes MORE frequent wakeups
+    (node woken when forecast > u_wake × capacity — lower bar = easier to trigger).
+    A HIGHER u_wake (e.g. 0.98) means the cluster must be nearly full before a
+    cold node is proactively woken, reducing unnecessary wakeups at the cost of
+    more SLA violations during bursts.
+    """
+    print("== u_wake sensitivity (correction: lower = more wakeups, not fewer) ==")
+    parts = []
+    for uw in [0.75, 0.80, 0.90, 0.95, 0.98]:
+        d = run_policies(["FAS+P"], args.seeds[:3], args,
+                         cfg_over={"u_wake": uw}, tag=f"uwake={uw}")
+        d["u_wake"] = uw
+        parts.append(d)
+    df = pd.concat(parts)
+    df = save(df, f"{out}/uwake_raw.csv", args)
+    g = df.groupby("u_wake")[["wakeups", "migrations",
+                               "sla_violation_rate", "energy_total_kwh"]].mean().round(3)
+    print(g.to_string())
+    print("Note: lower u_wake = more wakeups (threshold is easier to exceed)")
+    return df
+
+
+def exp_migenergy(args, out):
+    """Migration energy sensitivity — sweep gamma_net_j_per_gb over physically
+    plausible range.  2000 J/GB is an ASSUMPTION; real data centres report
+    100–500 J/GB (network + storage overhead).  This sweep shows how sensitive
+    the energy comparison is to that assumption.
+    """
+    print("== migration-energy sensitivity (gamma_net assumption) ==")
+    parts = []
+    for g in [100, 250, 500, 1000, 2000, 4000]:
+        d = run_policies(["FAS+C", "FAS+P", "FAS+M", "FAS-PMT"], args.seeds[:3], args,
+                         cfg_over={"gamma_net_j_per_gb": float(g)}, tag=f"gamma={g:g}")
+        d["gamma_net_j_per_gb"] = g
+        parts.append(d)
+    df = pd.concat(parts)
+    df = save(df, f"{out}/migenergy_raw.csv", args)
+    g2 = df.groupby(["gamma_net_j_per_gb", "policy"])[
+        ["energy_total_kwh", "energy_mig_kwh", "migrations"]].mean().round(3)
+    print(g2.to_string())
+    print("Note: at 2000 J/GB a 256 GB job migration costs ~512 kJ = 0.142 kWh each")
+    return df
+
+
 def exp_accuracy(args, out):
     print("== offline forecast accuracy ==")
     H = SimConfig().horizon_steps
@@ -448,6 +523,31 @@ def write_extra_tables(out):
     if os.path.exists(f"{out}/thermal_raw.csv"):
         g = pd.read_csv(f"{out}/thermal_raw.csv").groupby(["recirc_scale", "policy"])[["energy_total_kwh", "energy_cool_kwh", "pue", "mean_supply_temp"]].mean()
         txt.append("### Thermal-model sensitivity\n\n" + g.round(3).to_markdown())
+    if os.path.exists(f"{out}/isolate_raw.csv"):
+        g = pd.read_csv(f"{out}/isolate_raw.csv").groupby("policy")[
+            ["energy_total_kwh", "migrations", "sla_violation_rate", "mean_rfi", "avg_active_nodes"]].mean()
+        g = g.loc[[p for p in ["FAS", "FAS+C", "FAS+Pred", "FAS+PC"] if p in g.index]]
+        txt.append(
+            "### Isolation experiment: prediction vs consolidation (2×2 factorial)\n\n"
+            "FAS+Pred = prediction only, no consolidation. FAS+PC = prediction + smart consolidation.\n\n"
+            "This separates the SLA/energy/migration effects of the predictor from those of the smart consolidator.\n\n"
+            + g.round(3).to_markdown())
+    if os.path.exists(f"{out}/uwake_raw.csv"):
+        g = pd.read_csv(f"{out}/uwake_raw.csv").groupby("u_wake")[
+            ["wakeups", "migrations", "sla_violation_rate", "energy_total_kwh"]].mean()
+        txt.append(
+            "### u_wake sensitivity (correction: lower threshold = more wakeups)\n\n"
+            "Condition: wake node if forecast > u_wake × capacity. "
+            "Lower u_wake = easier to trigger = more proactive wakeups.\n\n"
+            + g.round(3).to_markdown())
+    if os.path.exists(f"{out}/migenergy_raw.csv"):
+        g = pd.read_csv(f"{out}/migenergy_raw.csv").groupby(["gamma_net_j_per_gb", "policy"])[
+            ["energy_total_kwh", "energy_mig_kwh", "migrations"]].mean()
+        txt.append(
+            "### Migration energy assumption sensitivity (gamma_net J/GB)\n\n"
+            "Default 2000 J/GB is an ASSUMPTION. Real data centres: 100–500 J/GB. "
+            "At 2000 J/GB a 256 GB migration costs ~0.142 kWh each.\n\n"
+            + g.round(3).to_markdown())
     open(f"{out}/extra_tables.md", "w").write("\n\n".join(txt) + "\n")
 
 
@@ -455,7 +555,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("what", nargs="?", default="all",
                     choices=["all", "main", "migcost", "predictors", "zsweep", "stress", "thermal",
-                             "accuracy", "k8s5", "paperstats", "scoreablation", "netenergy", "plots"])
+                             "accuracy", "k8s5", "paperstats", "scoreablation", "netenergy",
+                             "isolate", "uwake", "migenergy", "plots"])
     ap.add_argument("--seeds", type=int, nargs="+", default=[1, 2, 3, 4, 5])
     ap.add_argument("--hours", type=float, default=None, help="default: 24 (synthetic) / 15.5 (real trace)")
     ap.add_argument("--nodes", type=int, default=48)
@@ -477,13 +578,15 @@ def main():
         args.out = "results_real" if args.trace_dir else "results"
     out = args.out
     os.makedirs(out, exist_ok=True)
-    allx = ["main", "scoreablation", "netenergy", "migcost", "predictors", "zsweep", "stress", "thermal", "accuracy", "k8s5"]
+    allx = ["main", "scoreablation", "netenergy", "migcost", "predictors", "zsweep", "stress", "thermal",
+            "accuracy", "k8s5", "isolate", "uwake", "migenergy"]
     if args.trace_dir:
         allx = ["paperstats"] + allx
     todo = allx if args.what == "all" else ([] if args.what == "plots" else [args.what])
     fn = {"main": exp_main, "migcost": exp_migcost, "predictors": exp_predictors, "zsweep": exp_zsweep,
           "stress": exp_stress, "thermal": exp_thermal, "accuracy": exp_accuracy, "k8s5": exp_k8s5,
-          "paperstats": exp_paperstats, "scoreablation": exp_scoreablation, "netenergy": exp_netenergy}
+          "paperstats": exp_paperstats, "scoreablation": exp_scoreablation, "netenergy": exp_netenergy,
+          "isolate": exp_isolate, "uwake": exp_uwake, "migenergy": exp_migenergy}
     t0 = time.time()
     print(f"workload: {'REAL Alibaba v2017 from ' + args.trace_dir if args.trace_dir else 'SYNTHETIC generator'} | "
           f"hours={args.hours} nodes={args.nodes} exact_departures={args.exact} -> {out}/")

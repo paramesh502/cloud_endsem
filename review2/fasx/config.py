@@ -124,6 +124,11 @@ def policy_suite() -> Dict[str, PolicyConfig]:
         P("FAS-PMT", "fas", "smart", predictive=True, mig_aware=True, thermal=True),
         # SLA-aware extension: crowding penalty for long jobs + skip near-done migrations
         P("FAS+SLA", "fas", "smart", sla_aware=True),
+        # ---- isolation experiment policies (prediction vs consolidation) --
+        # FAS+Pred: prediction only, NO consolidation — isolates proactive wake effect
+        P("FAS+Pred", "fas", "none", predictive=True),
+        # FAS+PC: prediction + smart consolidation (same as FAS+P, explicit name for clarity)
+        P("FAS+PC", "fas", "smart", predictive=True),
     ]
     return {p.name: p for p in suite}
 
