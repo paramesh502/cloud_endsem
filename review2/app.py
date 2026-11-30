@@ -304,4 +304,7 @@ def health():
 
 if __name__ == "__main__":
     # macOS reserves 5000 (AirPlay) and 5001 (sometimes AirPlay too) — use 5002
-    app.run(debug=False, port=5003)
+    # Bind to 0.0.0.0 so the app is reachable inside Docker/Kubernetes containers
+    host = os.environ.get("FLASK_HOST", "0.0.0.0")
+    port = int(os.environ.get("FLASK_PORT", "5003"))
+    app.run(debug=False, host=host, port=port)
