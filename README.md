@@ -1,5 +1,7 @@
 # Fragmentation-Aware Resource Scheduling for Energy-Efficient Cloud Data Centers
 
+[![CI](https://github.com/paramesh502/cloud_endsem/actions/workflows/ci.yml/badge.svg)](https://github.com/paramesh502/cloud_endsem/actions/workflows/ci.yml)
+
 Implementation and extension of the paper:
 > Beena et al., "Idle Fragmentation-Aware Resource Scheduling for Hyperscale Energy-Efficient Cloud Data Centers", IEEE Open Journal of Computer Society, Vol. 7, 2026. DOI: 10.1109/OJCS.2026.3699545
 
@@ -21,7 +23,7 @@ Implements the four schedulers from the paper and evaluates them on the Alibaba 
 See [`review1/README.md`](review1/README.md) for full details.
 
 **Schedulers:** First-Fit, Best-Fit Decreasing, DRF, FAS (proposed)
-**Key result:** FAS frees 51 nodes via greedy consolidation, saving 27% energy
+Review 1 is kept as submitted. Its consolidation step could pick powered-off nodes as destinations, which Review 2 found and fixed (see `review2/README.md`, "What was fixed"). Its two READMEs also disagree on the headline result (51 vs 321 nodes freed), so treat the Review-1 numbers as superseded by Review 2.
 
 ### Quick start
 
@@ -50,7 +52,7 @@ Extends FAS with three novel contributions addressing limitations the paper itse
 
 See [`review2/README.md`](review2/README.md) for full details and results.
 
-**15 scheduling policies compared**, 47 automated tests, real Alibaba trace experiments.
+**17 policy configurations compared**, 49 automated tests (36 run without the dataset), experiments on synthetic and real Alibaba trace workloads.
 
 ### Quick start
 
@@ -76,7 +78,7 @@ python run_experiments.py main --trace-dir ../data/alibaba-trace-2017 --seeds 1 
 No Kubernetes cluster needed — only Docker Desktop.
 
 ```bash
-# Start the Flask app (exposes /metrics on port 5000)
+# Start the Flask app (exposes /metrics on port 5003)
 python app.py
 
 # In a second terminal, start Prometheus + Grafana
@@ -120,4 +122,4 @@ Point both reviews at `../data/alibaba-trace-2017/` or set `FASX_TRACE_DIR`.
 
 ## Paper
 
-[`Idle_Fragmentation-Aware_Resource_Scheduling_for_Hyperscale_Energy-Efficient_Cloud_Data_Centers.pdf`](Idle_Fragmentation-Aware_Resource_Scheduling_for_Hyperscale_Energy-Efficient_Cloud_Data_Centers%20(1).pdf)
+Beena et al., IEEE Open Journal of the Computer Society, 2026, DOI [10.1109/OJCS.2026.3699545](https://doi.org/10.1109/OJCS.2026.3699545). The PDF is not stored in this repository.

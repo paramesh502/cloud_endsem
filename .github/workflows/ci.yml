@@ -1,0 +1,32 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: review2 tests (Python ${{ matrix.python }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.11", "3.12"]
+    defaults:
+      run:
+        working-directory: review2
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: review2/requirements.txt
+      - run: pip install -r requirements.txt
+      # The 13 real-trace tests skip without the 243 MB Alibaba dataset.
+      - run: python -m pytest tests -q
+      # main.py reuses ../review1/src; this catches a broken import path.
+      - run: python -c "import main, app"

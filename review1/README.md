@@ -124,6 +124,8 @@ P(u) = P_idle + (P_max - P_idle) * u
 
 ## Sample Results
 
+*As originally reported. Not re-run during the Dec 2026 review (needs the trace); see the note under Review 2 below.*
+
 | Metric | FF | BFD | DRF | FAS |
 |---|---|---|---|---|
 | Jobs Accepted | 5000 | 5000 | 5000 | 5000 |
@@ -136,9 +138,8 @@ P(u) = P_idle + (P_max - P_idle) * u
 
 ---
 
-## Review 2 (Planned)
+## Review 2
 
-Novelty additions planned for Review 2:
-- Non-linear thermal power model
-- Migration cost-aware consolidation
-- Predictive / ML-based consolidation trigger
+Implemented in [`../review2`](../review2/README.md): predictive, migration-aware, thermal-aware and SLA-aware extensions
+on a time-stepped simulator. Review 2 also found that this version's consolidation could use powered-off nodes as
+migration destinations, which inflates "nodes freed" and the energy saving in the table above. Treat these results as superseded.
