@@ -297,13 +297,13 @@ def metrics():
 
 @app.route("/health")
 def health():
-    return {"status": "ok", "port": 5003}, 200
+    return {"status": "ok", "port": int(os.environ.get("FLASK_PORT", "5003"))}, 200
 
 
 # ---------------------------------------------------------------------------
 
 if __name__ == "__main__":
-    # macOS reserves 5000 (AirPlay) and 5001 (sometimes AirPlay too) — use 5002
+    # macOS reserves 5000 (AirPlay) and 5001 (sometimes AirPlay too), so default to 5003
     # Bind to 0.0.0.0 so the app is reachable inside Docker/Kubernetes containers
     host = os.environ.get("FLASK_HOST", "0.0.0.0")
     port = int(os.environ.get("FLASK_PORT", "5003"))

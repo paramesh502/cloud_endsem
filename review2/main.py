@@ -16,10 +16,11 @@ import json
 import os
 import sys
 
-# Ensure the project root is on sys.path so `src` resolves correctly
+# The Review-1 scheduler code lives in ../review1/src; this folder has no src/.
 ROOT = os.path.dirname(os.path.abspath(__file__))
-if ROOT not in sys.path:
-    sys.path.insert(0, ROOT)
+REVIEW1 = os.path.join(os.path.dirname(ROOT), "review1")
+if REVIEW1 not in sys.path:
+    sys.path.insert(0, REVIEW1)
 
 from src.loader    import load_data
 from src.schedulers import schedule_ff, schedule_bfd, schedule_drf, schedule_fas
