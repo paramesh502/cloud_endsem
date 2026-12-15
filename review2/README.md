@@ -14,7 +14,7 @@ Extension of *"Idle Fragmentation-Aware Resource Scheduling for Hyperscale Energ
 
 ```
 fasx/                 NEW extended project (everything below runs from here)
-  config.py           all parameters (assumptions are marked ASSUMPTION) + the 15 policies (incl. FAS+SLA)
+  config.py           all parameters (assumptions are marked ASSUMPTION) + the 17 policy configurations
   workload.py         synthetic generator (calibrated to paper: p75 task = 0.70 core / 0.0085 mem)
                       + loader for the REAL Alibaba cluster-trace-v2017 CSVs
   simulator.py        time-stepped engine: arrivals, departures, power states, energy/thermal/SLA accounting
@@ -24,20 +24,21 @@ fasx/                 NEW extended project (everything below runs from here)
   migration.py        live-migration cost model
   thermal.py          thermal + cooling model
 run_experiments.py    reproduces every table and figure     analyze.py   paired comparison vs paper
-results/              SYNTHETIC-workload tables (.md/.csv) and figures (.png)
-results_real/         REAL Alibaba v2017 tables, CSVs, figures + provenance (docs/REAL_DATA.md)
+results/              SYNTHETIC-workload tables and figures (generated; not committed)
+results_real/         REAL Alibaba v2017 tables and figures (generated; not committed; provenance in docs/REAL_DATA.md)
 data/                 put the real trace CSVs in data/alibaba-trace-2017/ (not bundled)
-tests/                34 unit tests + 13 real-data tests = 47 total              docs/EXTENSION.md   math, assumptions, notes for the report
+tests/                36 unit tests + 13 real-data tests = 49 total              docs/EXTENSION.md   math, assumptions, notes for the report
 k8s/                  Kubernetes validation (kind 5-node cluster + replay script)
-src/ app.py main.py   Review-1 code, untouched (README_review1.md)
+app.py                Flask dashboard + /metrics (port 5003)
+main.py               Review-1 CLI on the real trace (imports ../review1/src)
 ```
 
 ## Quick start
 
 ```bash
 pip install -r requirements.txt
-python -m pytest tests -q                       # 47 tests (34 unit + 13 real-data)
-python run_experiments.py main --seeds 1 2 3    # main comparison + ablation  (~65 s per seed)
+python -m pytest tests -q                       # 49 tests; the 13 real-data ones skip without the trace
+python run_experiments.py main --seeds 1 2 3    # main comparison + ablation  (~40 s per seed)
 python run_experiments.py main --seeds 1 --policies FAS+SLA FAS+C   # FAS+SLA vs paper
 python run_experiments.py all                   # everything (~25 min, 1 core); use --append to resume per seed
 python analyze.py                               # paired comparison vs the paper
@@ -48,7 +49,7 @@ Put the six CSVs in `data/alibaba-trace-2017/` (not bundled), then:
 ```bash
 python run_experiments.py paperstats --trace-dir data/alibaba-trace-2017
 python run_experiments.py main --trace-dir data/alibaba-trace-2017 --seeds 1 2 3 4 5   # -> results_real/
-FASX_TRACE_DIR=data/alibaba-trace-2017 python -m pytest tests -q                         # 45 tests (13 use the real files)
+FASX_TRACE_DIR=data/alibaba-trace-2017 python -m pytest tests -q                         # all 49 tests run
 ```
 Without `--trace-dir` everything still runs on the synthetic generator (results in `results/`, unchanged). The Review-1 CLI/Flask UI
 (`main.py`, `app.py`) also run on the real files from the same folder.
@@ -63,6 +64,8 @@ Without `--trace-dir` everything still runs on the synthetic generator (results 
 5. Perfect-fit placement gets RFI = 0 (the literal paper formula gives 1 because of its epsilon).
 
 ## Results on the REAL Alibaba v2017 workload (48 sampled real machines x 15.5 h, ~353 K real instances, 5 seeds, paired vs the paper's FAS+C)
+
+*These were not re-run during the Dec 2026 review (the 243 MB trace was not downloaded); they are as originally reported.*
 
 | Policy | Energy | Migrations | SLA violations |
 |---|---|---|---|
@@ -80,25 +83,32 @@ energy. Predictive forecasting is much harder on real demand than on synthetic. 
 `docs/REAL_DATA.md`; tables: `results_real/main_table.md`, `paired_vs_paper.md`, `extra_tables.md`, `real_vs_synthetic.md`,
 `paper_replication.md`; figures `results_real/fig*.png`.
 
-## Results on the SYNTHETIC workload (48 nodes x 24 h, 5 seeds, paired vs the paper's FAS+C) - kept for comparison
+## Results on the SYNTHETIC workload (48 nodes x 24 h, 5 seeds, paired vs the paper's FAS+C)
+
+Re-run in Dec 2026 with `python run_experiments.py main --seeds 1 2 3 4 5 && python analyze.py`
+(Python 3.12, numpy 2.5, pandas 3.1). Every conclusion below matched the original run; individual
+figures moved by up to about a point, except FAS+SLA (see below).
 
 | Policy | Energy (IT+cooling) | Cooling | Migrations | Wake-ups | SLA violations |
 |---|---|---|---|---|---|
-| FAS (no consolidation) | +11.2 % | +15.2 % | 0 | -60 % | -51 % |
-| **FAS+C = paper** | 282.3 kWh | 70.2 kWh | 4,248 | 79 | 5.1 % |
-| FAS+P (predictive) | +5.3 % | +9.2 % | -10 % | +16 % | **-90 %** |
-| FAS+M (migration-aware) | +1.3 % | +2.3 % | **-48 %** | -28 % | -21 % |
-| FAS+T (thermal-aware) | **-3.7 %** (5/5 seeds) | **-14.7 %** | +37 % | -2 % | +4 % |
-| **FAS+MT** | **-2.2 %** (5/5) | **-10.9 %** | **-46 %** | **-30 %** | -22 % |
-| **FAS-PMT (all three)** | +1.3 % (1/5 lower) | -6.6 % (5/5) | -36 % (5/5) | +17 % | **-91 %** (5/5) |
-| **FAS+SLA** | — (1 seed only) | — | — | — | **-26 %** (seed 1) |
+| FAS (no consolidation) | +11.6 % | +16.6 % | 0 | -60 % | -52 % |
+| **FAS+C = paper** | 281.4 kWh | 69.6 kWh | 4,307 | 78 | 5.2 % |
+| FAS+P (predictive) | +5.0 % | +8.2 % | -10 % | +17 % | **-91 %** |
+| FAS+M (migration-aware) | +1.5 % | +2.7 % | **-48 %** | -27 % | -21 % |
+| FAS+T (thermal-aware) | **-3.5 %** (5/5 seeds) | **-14.0 %** | +31 % | -1 % | +1 % |
+| **FAS+MT** | **-1.9 %** (5/5) | **-10.0 %** | **-47 %** | **-29 %** | -23 % |
+| **FAS-PMT (all three)** | +1.6 % (0/5 lower) | -5.7 % (5/5) | -37 % (5/5) | +19 % | **-91 %** (5/5) |
+| FAS+SLA | +38.6 % (0/5 lower) | +54.8 % | +387 % | -20 % | -11 % (4/5) |
 
 Full tables: `results/main_table.md`, `results/paired_vs_paper.md`, `results/extra_tables.md`; figures `results/fig*.png`.
 
 ### Honest reading of the results
-* **The full system does NOT beat the paper on energy** (+1.3 %). It buys a **91 % cut in SLA violations**, **36 % fewer migrations**
-  and **6.6 % less cooling energy** for ~1 % more energy. If energy is the only goal, **FAS+MT** is the best variant
+* **The full system does NOT beat the paper on energy** (+1.6 %). It buys a **91 % cut in SLA violations**, **37 % fewer migrations**
+  and **5.7 % less cooling energy** for ~1.6 % more energy. If energy is the only goal, **FAS+MT** is the best variant
   (energy, migrations, wake-ups all better than the paper in 5/5 seeds).
+* **SLA-aware (FAS+SLA) is not worth it as implemented:** it trims SLA violations by 11 % but uses 39 % more energy and ~5x the
+  migrations (21,309 vs 4,342 on seed 1). An earlier version of this README reported -26 % SLA from seed 1 alone; that does not reproduce.
+* `FAS+PC` is configured identically to `FAS+P` in `fasx/config.py` and gives identical results.
 * **Thermal-aware** is the only extension that saves energy by itself. Its benefit scales with how strong the hotspot effect is
   (-1.0 % / -3.2 % / -4.8 % for recirculation scale x0.25 / x0.5 / x1.0; `fig6`). The recirculation matrix is a **synthetic assumption**.
 * **Migration-aware** halves migrations. The paper's "negligible migration cost" assumption breaks down as cost grows
@@ -131,7 +141,7 @@ See `k8s/monitoring/` and the "Local Monitoring" section in `k8s/README.md`.
 **Works locally — no Kubernetes cluster required.** Needs Docker Desktop only.
 
 ```bash
-python app.py                   # exposes /metrics on port 5000
+python app.py                   # exposes /metrics on port 5003
 cd k8s/monitoring
 docker compose up -d            # Prometheus :9090, Grafana :3000 (admin/admin)
 ```
